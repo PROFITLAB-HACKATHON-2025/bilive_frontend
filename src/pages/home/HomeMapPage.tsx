@@ -144,22 +144,20 @@ export default function HomeMapPage() {
     return [...list].sort((a, b) => Number(a.id) - Number(b.id));
   }, [normalizedRooms, searchTerm, benefitOn, selectedPeople, filters.price, priceMin, priceMax]);
 
-  // ✅ 선택된 룸: (선택 id가 없으면 첫번째 결과)
+  // ✅ 마커 클릭 또는 검색/필터 적용 시 하단 카드 표시
+  const showResultCard = hasAnyCondition || Boolean(selectedRoomId);
+
+  // ✅ 선택된 룸: (마커 선택 id 우선, 필터만 있으면 첫번째 결과)
   const selectedRoom = useMemo(() => {
-    if (!hasAnyCondition) return null;
+    if (!showResultCard) return null;
     if (filteredRooms.length === 0) return null;
 
     if (selectedRoomId) {
       const found = filteredRooms.find((r) => r.id === selectedRoomId);
       if (found) return found;
     }
-    return filteredRooms[0] ?? null;
-  }, [filteredRooms, selectedRoomId, hasAnyCondition]);
-
-  // 필터 변경 시 선택 룸 유지(없어졌으면 첫번째로 자연스레 fallback)
-  useEffect(() => {
-    if (!hasAnyCondition) setSelectedRoomId(null);
-  }, [hasAnyCondition]);
+    return hasAnyCondition ? (filteredRooms[0] ?? null) : null;
+  }, [filteredRooms, selectedRoomId, hasAnyCondition, showResultCard]);
 
   const filteredRoomsRef = useRef<Room[]>([]);
   useEffect(() => {
@@ -342,8 +340,8 @@ export default function HomeMapPage() {
       {isLoading && <MapLoading>불러오는 중…</MapLoading>}
       {error && <MapError>지도 로드 실패: {(error as any)?.message ?? 'unknown'}</MapError>}
 
-      {/* ✅ 검색/필터 적용 전엔 결과 숨김 */}
-      {hasAnyCondition && (
+      {/* ✅ 검색/필터 적용 또는 마커 클릭 시 결과 표시 */}
+      {showResultCard && (
         <ResultListWrap>
           {/* 상단 핸들 + 닫기(X) */}
           <ResultTopBar>
@@ -468,12 +466,17 @@ function renderOverlaysAll(
     const content = document.createElement('div');
     content.className = 'bilive-marker';
     content.innerHTML = `<div class="pin"></div>`;
-    content.onclick = () => onSelectRoomId(id);
+    content.onclick = (e) => {
+      e.stopPropagation();
+      onSelectRoomId(id);
+      map.panTo(position);
+    };
 
     const overlay = new window.kakao.maps.CustomOverlay({
       position,
       content,
       yAnchor: 1,
+      clickable: true,
     });
 
     overlay.setMap(map);
