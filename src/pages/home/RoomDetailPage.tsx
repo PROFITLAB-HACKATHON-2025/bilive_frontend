@@ -1,7 +1,9 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import styled, { createGlobalStyle } from 'styled-components';
+import { fetchRoomById } from '@/api/rooms';
 import IconStar from '@/assets/icons/Icon_star.svg';
-import RoomImage from '@/assets/images/bandroom14.jpg';
+import DefaultRoomImage from '@/assets/images/bandroom14.jpg';
 import { theme } from '@/styles/theme'; // 요청하신 테마 파일 import
 
 // 장비 타입 정의
@@ -19,35 +21,43 @@ type SubRoom = {
   price: number;
 };
 
+const DEFAULT_EQUIPMENTS: Equipment[] = [
+  { category: '드럼', name: 'Yamaha Maple Custom' },
+  { category: '키보드', name: 'Kurzweil SP6' },
+  { category: '키보드', name: 'Yamaha CP88' },
+  { category: '기타 앰프', name: 'Marshall JCM2000' },
+  { category: '기타 앰프', name: 'Fender Twin Reverb' },
+  { category: '베이스 앰프', name: 'Ampeg SVT-4PRO' },
+  { category: '마이크', name: 'Shure SM58 x 4' },
+  { category: '스피커', name: 'JBL EON615' },
+];
+
 export default function RoomDetailPage() {
   const nav = useNavigate();
+  const { roomId } = useParams<{ roomId: string }>();
 
-  // 더미 데이터
+  const { data: room, isLoading } = useQuery({
+    queryKey: ['room', roomId],
+    queryFn: () => (roomId ? fetchRoomById(roomId) : Promise.resolve(null)),
+    enabled: Boolean(roomId),
+  });
+
+  const basePrice = room?.pricePerHour ?? 12000;
+  const baseCapacity = room?.people ?? 4;
+
   const roomDetail = {
-    name: '비쥬 합주실 3호점',
-    score: 4.9,
-    reviewCount: 12,
-    address: '서울 마포구 와우산로 11길 9 B1',
-    notice: `24시간 운영(야간 무인), 물/음료 외 음식물 반입 금지입니다.
+    name: room?.name ?? '합주실 정보를 찾을 수 없습니다',
+    score: room?.rating ?? 4.8,
+    reviewCount: room?.reviewCount ?? 0,
+    address: room?.address ?? '주소 정보 없음',
+    imageUrl: room?.imageUrl ?? DefaultRoomImage,
+    notice: `${room?.openStatus ?? '24시간 운영'}, 물/음료 외 음식물 반입 금지입니다.
 퇴실 시 냉난방기 OFF 및 장비 파손 주의 부탁드립니다.`,
-
-    // 장비 데이터
-    equipments: [
-      { category: '드럼', name: 'Yamaha Maple Custom' },
-      { category: '키보드', name: 'Kurzweil SP6' },
-      { category: '키보드', name: 'Yamaha CP88' },
-      { category: '기타 앰프', name: 'Marshall JCM2000' },
-      { category: '기타 앰프', name: 'Fender Twin Reverb' },
-      { category: '베이스 앰프', name: 'Ampeg SVT-4PRO' },
-      { category: '마이크', name: 'Shure SM58 x 4' },
-      { category: '스피커', name: 'JBL EON615' },
-    ] as Equipment[],
-
-    // 합주실 목록
+    equipments: DEFAULT_EQUIPMENTS,
     subRooms: [
-      { id: 1, name: 'A Room', type: '(표준)', capacity: 4, price: 12000 },
-      { id: 2, name: 'B Room', type: '(표준)', capacity: 5, price: 15000 },
-      { id: 3, name: 'C Room', type: '(대형)', capacity: 12, price: 22000 },
+      { id: 1, name: 'A Room', type: '(표준)', capacity: baseCapacity, price: basePrice },
+      { id: 2, name: 'B Room', type: '(중형)', capacity: baseCapacity + 2, price: basePrice + 3000 },
+      { id: 3, name: 'C Room', type: '(대형)', capacity: Math.max(baseCapacity + 6, 10), price: basePrice + 8000 },
     ] as SubRoom[],
   };
 
@@ -60,6 +70,15 @@ export default function RoomDetailPage() {
     });
   };
 
+  if (isLoading) {
+    return (
+      <Container>
+        <GlobalBodyStyle />
+        <Content>불러오는 중...</Content>
+      </Container>
+    );
+  }
+
   return (
     <Container>
       {/* 이 페이지에서만 body 마진 제거 */}
@@ -67,7 +86,7 @@ export default function RoomDetailPage() {
 
       {/* 상단 이미지 */}
       <HeaderImage>
-        <img src={RoomImage} alt='Room' />
+        <img src={roomDetail.imageUrl} alt={roomDetail.name} />
         <BackButton onClick={() => nav(-1)}>←</BackButton>
       </HeaderImage>
 
